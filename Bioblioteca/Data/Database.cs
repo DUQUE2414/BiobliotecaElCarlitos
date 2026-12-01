@@ -11,12 +11,11 @@ namespace BibliotecaElCarlitos.Data
 
         public Database()
         {
-            string baseDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "BibliotecaElCarlitos"
+            string projectDir = Path.GetFullPath(
+                Path.Combine(AppContext.BaseDirectory, "..", "..", "..")
             );
-            Directory.CreateDirectory(baseDir);
-            DbPath = Path.Combine(baseDir, "biblioteca.db");
+            Directory.CreateDirectory(projectDir);
+            DbPath = Path.Combine(projectDir, "biblioteca.db");
 
             var builder = new SqliteConnectionStringBuilder
             {
