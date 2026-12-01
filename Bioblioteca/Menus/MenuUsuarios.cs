@@ -2,12 +2,13 @@ using System;
 using System.Linq;
 using BibliotecaElCarlitos.models;
 using BibliotecaElCarlitos.Services;
+using Microsoft.Data.Sqlite;
 
 namespace BibliotecaElCarlitos.Menus
 {
     public static class MenuUsuarios
     {
-        public static void ShowUsersMenu(ContextoBiblioteca biblioteca)
+        public static void ShowUsersMenu(UsuarioService usuarioService, PrestamoService prestamoService)
         {
             string? opcion;
             do
@@ -28,11 +29,11 @@ namespace BibliotecaElCarlitos.Menus
 
                 switch (opcion)
                 {
-                    case "1": RegisterUser(biblioteca); break;
-                    case "2": ListUsers(biblioteca); break;
-                    case "3": ViewUserDetail(biblioteca); break;
-                    case "4": UpdateUser(biblioteca); break;
-                    case "5": DeleteUser(biblioteca); break;
+                    case "1": RegisterUser(usuarioService); break;
+                    case "2": ListUsers(usuarioService); break;
+                    case "3": ViewUserDetail(usuarioService, prestamoService); break;
+                    case "4": UpdateUser(usuarioService); break;
+                    case "5": DeleteUser(usuarioService, prestamoService); break;
                     case "0": break;
                     default:
                         Console.WriteLine("\nOpción no válida.");
@@ -42,12 +43,12 @@ namespace BibliotecaElCarlitos.Menus
             } while (opcion != "0");
         }
 
-        private static void RegisterUser(ContextoBiblioteca biblioteca)
+        private static void RegisterUser(UsuarioService usuarioService)
         {
             Consola.Titulo("2.1) Registrar usuario");
             string doc = Consola.LeerTexto("Ingrese Documento: ");
 
-            if (biblioteca.Usuarios.BuscarPorDocumento(doc) != null)
+            if (usuarioService.BuscarPorDocumento(doc) != null)
             {
                 Console.WriteLine($"\nYa existe un usuario con el documento {doc}.");
                 Consola.Pausa();
@@ -57,16 +58,23 @@ namespace BibliotecaElCarlitos.Menus
             string nombre = Consola.LeerTexto("Ingrese Nombre: ");
             string contacto = Consola.LeerTexto("Ingrese Contacto (teléfono): ");
 
-            biblioteca.Usuarios.AgregarUsuario(new Usuario(doc, nombre, contacto));
-            Console.WriteLine($"\nUsuario {nombre} registrado exitosamente.");
-            Console.WriteLine($"Total de usuarios en la colección: {biblioteca.Usuarios.ObtenerTotalUsuarios()}");
+            try
+            {
+                usuarioService.AgregarUsuario(new Usuario(doc, nombre, contacto));
+                Console.WriteLine($"\nUsuario {nombre} registrado exitosamente.");
+                Console.WriteLine($"Total de usuarios en la base de datos: {usuarioService.ObtenerTotalUsuarios()}");
+            }
+            catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+            {
+                Console.WriteLine("\nError: Documento duplicado o datos inválidos.");
+            }
             Consola.Pausa();
         }
 
-        private static void ListUsers(ContextoBiblioteca biblioteca)
+        private static void ListUsers(UsuarioService usuarioService)
         {
             Consola.Titulo("2.2) Lista de usuarios");
-            var lista = biblioteca.Usuarios.OrdenarPorNombre();
+            var lista = usuarioService.OrdenarPorNombre();
 
             if (lista.Count == 0)
             {
@@ -84,11 +92,11 @@ namespace BibliotecaElCarlitos.Menus
             Consola.Pausa();
         }
 
-        private static void ViewUserDetail(ContextoBiblioteca biblioteca)
+        private static void ViewUserDetail(UsuarioService usuarioService, PrestamoService prestamoService)
         {
             Consola.Titulo("2.3) Detalle de usuario");
             string doc = Consola.LeerTexto("Ingrese Documento: ");
-            var usuario = biblioteca.Usuarios.BuscarPorDocumento(doc);
+            var usuario = usuarioService.BuscarPorDocumento(doc);
 
             Console.WriteLine();
             if (usuario == null)
@@ -98,18 +106,18 @@ namespace BibliotecaElCarlitos.Menus
             else
             {
                 Console.WriteLine(usuario.DetalleCompleto());
-                int activos = biblioteca.Prestamos.ObtenerTodos()
+                int activos = prestamoService.ObtenerTodos()
                     .Count(p => p.DocumentoUsuario == usuario.Documento && p.Estado != EstadoPrestamo.Devuelto);
                 Console.WriteLine($"Préstamos pendientes: {activos}");
             }
             Consola.Pausa();
         }
 
-        private static void UpdateUser(ContextoBiblioteca biblioteca)
+        private static void UpdateUser(UsuarioService usuarioService)
         {
             Consola.Titulo("2.4) Actualizar usuario");
             string doc = Consola.LeerTexto("Ingrese Documento del usuario a actualizar: ");
-            var usuario = biblioteca.Usuarios.BuscarPorDocumento(doc);
+            var usuario = usuarioService.BuscarPorDocumento(doc);
 
             if (usuario == null)
             {
@@ -126,23 +134,22 @@ namespace BibliotecaElCarlitos.Menus
             string estadoTxt = Consola.LeerTexto($"¿Activo? s/n [{(usuario.EstaActivo ? "s" : "n")}]: ", false).ToLower();
 
             bool activo = estadoTxt == "s" ? true : estadoTxt == "n" ? false : usuario.EstaActivo;
+            string nuevoNombre = nombre.Length == 0 ? usuario.Nombre : nombre;
+            string nuevoContacto = contacto.Length == 0 ? usuario.Contacto : contacto;
 
-            biblioteca.Usuarios.ActualizarUsuario(
-                usuario.Documento,
-                nombre.Length == 0 ? usuario.Nombre : nombre,
-                contacto.Length == 0 ? usuario.Contacto : contacto,
-                activo);
+            usuarioService.ActualizarUsuario(usuario.Documento, nuevoNombre, nuevoContacto, activo);
 
+            var actualizado = usuarioService.BuscarPorDocumento(usuario.Documento);
             Console.WriteLine("\nUsuario actualizado:");
-            Console.WriteLine(usuario.DetalleCompleto());
+            Console.WriteLine(actualizado?.DetalleCompleto() ?? "");
             Consola.Pausa();
         }
 
-        private static void DeleteUser(ContextoBiblioteca biblioteca)
+        private static void DeleteUser(UsuarioService usuarioService, PrestamoService prestamoService)
         {
             Consola.Titulo("2.5) Eliminar usuario");
             string doc = Consola.LeerTexto("Ingrese Documento del usuario a eliminar: ");
-            var usuario = biblioteca.Usuarios.BuscarPorDocumento(doc);
+            var usuario = usuarioService.BuscarPorDocumento(doc);
 
             if (usuario == null)
             {
@@ -151,7 +158,7 @@ namespace BibliotecaElCarlitos.Menus
                 return;
             }
 
-            bool tienePrestamos = biblioteca.Prestamos.ObtenerTodos()
+            bool tienePrestamos = prestamoService.ObtenerTodos()
                 .Any(p => p.DocumentoUsuario == usuario.Documento && p.Estado != EstadoPrestamo.Devuelto);
 
             if (tienePrestamos)
@@ -164,8 +171,15 @@ namespace BibliotecaElCarlitos.Menus
             Console.WriteLine($"\n{usuario.DetalleCompleto()}");
             if (Consola.Confirmar("\n¿Seguro que deseas eliminarlo?"))
             {
-                biblioteca.Usuarios.EliminarUsuarioPorDocumento(usuario.Documento);
-                Console.WriteLine($"\nUsuario {doc} eliminado. Total restante: {biblioteca.Usuarios.ObtenerTotalUsuarios()}");
+                try
+                {
+                    usuarioService.EliminarUsuarioPorDocumento(usuario.Documento);
+                    Console.WriteLine($"\nUsuario {doc} eliminado. Total restante: {usuarioService.ObtenerTotalUsuarios()}");
+                }
+                catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+                {
+                    Console.WriteLine("\nNo se puede eliminar: el usuario tiene préstamos registrados.");
+                }
             }
             else
             {
