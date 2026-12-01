@@ -5,7 +5,7 @@ namespace BibliotecaElCarlitos.Menus
 {
     public static class MenuReportes
     {
-        public static void ShowSearchReportsMenu(ContextoBiblioteca biblioteca)
+        public static void ShowSearchReportsMenu(LibroService libroService, UsuarioService usuarioService, PrestamoService prestamoService)
         {
             string? opcion;
             do
@@ -24,9 +24,9 @@ namespace BibliotecaElCarlitos.Menus
 
                 switch (opcion)
                 {
-                    case "1": SearchBook(biblioteca); break;
-                    case "2": SearchUser(biblioteca); break;
-                    case "3": ReportSummary(biblioteca); break;
+                    case "1": SearchBook(libroService); break;
+                    case "2": SearchUser(usuarioService); break;
+                    case "3": ReportSummary(libroService, usuarioService, prestamoService); break;
                     case "0": break;
                     default:
                         Console.WriteLine("\nOpción no válida.");
@@ -36,11 +36,11 @@ namespace BibliotecaElCarlitos.Menus
             } while (opcion != "0");
         }
 
-        private static void SearchBook(ContextoBiblioteca biblioteca)
+        private static void SearchBook(LibroService libroService)
         {
             Consola.Titulo("4.1) Buscar libro");
             string criterio = Consola.LeerTexto("Ingrese ISBN, título o autor a buscar: ");
-            var resultados = biblioteca.Libros.BuscarLibros(criterio);
+            var resultados = libroService.BuscarLibros(criterio);
 
             Console.WriteLine($"\nCoincidencias para '{criterio}': {resultados.Count}");
             foreach (var l in resultados)
@@ -48,11 +48,11 @@ namespace BibliotecaElCarlitos.Menus
             Consola.Pausa();
         }
 
-        private static void SearchUser(ContextoBiblioteca biblioteca)
+        private static void SearchUser(UsuarioService usuarioService)
         {
             Consola.Titulo("4.2) Buscar usuario");
             string criterio = Consola.LeerTexto("Ingrese documento o nombre del usuario: ");
-            var resultados = biblioteca.Usuarios.BuscarUsuarios(criterio);
+            var resultados = usuarioService.BuscarUsuarios(criterio);
 
             Console.WriteLine($"\nCoincidencias para '{criterio}': {resultados.Count}");
             foreach (var u in resultados)
@@ -60,19 +60,19 @@ namespace BibliotecaElCarlitos.Menus
             Consola.Pausa();
         }
 
-        private static void ReportSummary(ContextoBiblioteca biblioteca)
+        private static void ReportSummary(LibroService libroService, UsuarioService usuarioService, PrestamoService prestamoService)
         {
             Consola.Titulo("4.3) Reporte general");
 
             Console.WriteLine("LIBROS");
-            Console.WriteLine($"  Total: {biblioteca.Libros.ObtenerTotalLibros()} | Disponibles: {biblioteca.Libros.ObtenerLibrosDisponibles()} | Prestados: {biblioteca.Libros.ObtenerLibrosPrestados()}");
+            Console.WriteLine($"  Total: {libroService.ObtenerTotalLibros()} | Disponibles: {libroService.ObtenerLibrosDisponibles()} | Prestados: {libroService.ObtenerLibrosPrestados()}");
 
             Console.WriteLine("\nUSUARIOS");
-            Console.WriteLine($"  Total: {biblioteca.Usuarios.ObtenerTotalUsuarios()} | Activos: {biblioteca.Usuarios.ObtenerUsuariosActivos()} | Inactivos: {biblioteca.Usuarios.ObtenerUsuariosInactivos()}");
+            Console.WriteLine($"  Total: {usuarioService.ObtenerTotalUsuarios()} | Activos: {usuarioService.ObtenerUsuariosActivos()} | Inactivos: {usuarioService.ObtenerUsuariosInactivos()}");
 
             Console.WriteLine("\nPRÉSTAMOS");
-            Console.WriteLine($"  Total: {biblioteca.Prestamos.ObtenerTotalPrestamos()} | Activos: {biblioteca.Prestamos.ObtenerPrestamosActivos()} | Devueltos: {biblioteca.Prestamos.ObtenerPrestamosDevueltos()} | Vencidos: {biblioteca.Prestamos.ObtenerPrestamosVencidos()}");
-            Console.WriteLine($"  Promedio de días de préstamo: {biblioteca.Prestamos.ObtenerPromedioDiasPrestamo():0.0}");
+            Console.WriteLine($"  Total: {prestamoService.ObtenerTotalPrestamos()} | Activos: {prestamoService.ObtenerPrestamosActivos()} | Devueltos: {prestamoService.ObtenerPrestamosDevueltos()} | Vencidos: {prestamoService.ObtenerPrestamosVencidos()}");
+            Console.WriteLine($"  Promedio de días de préstamo: {prestamoService.ObtenerPromedioDiasPrestamo():0.0}");
 
             Consola.Pausa();
         }

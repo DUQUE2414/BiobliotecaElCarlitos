@@ -51,18 +51,7 @@ namespace BibliotecaElCarlitos.Services
             return _repositorio.Actualizar(usuario);
         }
 
-        public bool EliminarPorDocumento(string documento) =>
+        public bool EliminarUsuarioPorDocumento(string documento) =>
             _repositorio.EliminarPorDocumento(documento);
-
-        public void ReemplazarTodos(IEnumerable<Usuario> nuevos)
-        {
-            foreach (var usuario in nuevos)
-            {
-                if (_repositorio.ObtenerPorDocumento(usuario.Documento) == null)
-                {
-                    _repositorio.Crear(usuario);
-                }
-            }
-        }
     }
 }

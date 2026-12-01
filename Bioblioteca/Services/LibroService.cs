@@ -56,16 +56,5 @@ namespace BibliotecaElCarlitos.Services
         }
 
         public bool EliminarLibroPorIsbn(string isbn) => _repositorio.EliminarPorIsbn(isbn);
-
-        public void ReemplazarTodos(IEnumerable<Libro> nuevos)
-        {
-            foreach (var libro in nuevos)
-            {
-                if (_repositorio.ObtenerPorIsbn(libro.Isbn) == null)
-                {
-                    _repositorio.Crear(libro);
-                }
-            }
-        }
     }
 }

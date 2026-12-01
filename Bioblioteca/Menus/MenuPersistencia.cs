@@ -1,32 +1,35 @@
 using System;
+using BibliotecaElCarlitos.Data;
 using BibliotecaElCarlitos.Services;
 
 namespace BibliotecaElCarlitos.Menus
 {
     public static class MenuPersistencia
     {
-        public static void ShowPersistenceMenu(ContextoBiblioteca biblioteca)
+        public static void ShowPersistenceMenu(Database database, LibroService libroService, UsuarioService usuarioService, PrestamoService prestamoService)
         {
             string? opcion;
             do
             {
                 Console.Clear();
-                Console.WriteLine("5) Menú de Guardar / Cargar Datos");
+                Console.WriteLine("5) Menú de Persistencia SQLite");
                 Console.WriteLine("-----------------------------");
-                Console.WriteLine("1. Guardar datos");
-                Console.WriteLine("2. Cargar datos");
-                Console.WriteLine("3. Restaurar datos predefinidos");
+                Console.WriteLine("1. Ver estado y ruta de SQLite");
+                Console.WriteLine("2. Verificar / inicializar tablas");
                 Console.WriteLine("0. Volver al menú principal");
                 Console.WriteLine("-----------------------------");
-                Console.Write("Selecciona una opción (0-3): ");
+                Console.Write("Selecciona una opción (0-2): ");
 
                 opcion = Console.ReadLine()?.Trim();
 
                 switch (opcion)
                 {
-                    case "1": SaveData(biblioteca); break;
-                    case "2": LoadData(biblioteca); break;
-                    case "3": RestoreDefaults(biblioteca); break;
+                    case "1": MostrarEstado(database, libroService, usuarioService, prestamoService); break;
+                    case "2":
+                        database.Initialize();
+                        Console.WriteLine("\nTablas verificadas/creadas correctamente en SQLite.");
+                        Consola.Pausa();
+                        break;
                     case "0": break;
                     default:
                         Console.WriteLine("\nOpción no válida.");
@@ -36,54 +39,24 @@ namespace BibliotecaElCarlitos.Menus
             } while (opcion != "0");
         }
 
-        // Simulado: no se crea ningún archivo, solo se muestra por consola lo que hay en las colecciones.
-        private static void SaveData(ContextoBiblioteca biblioteca)
+        private static void MostrarEstado(Database database, LibroService libroService, UsuarioService usuarioService, PrestamoService prestamoService)
         {
-            Consola.Titulo("5.1) Guardar datos (simulado)");
-            Console.WriteLine("Guardando datos... (Simulacion)\n");
-            MostrarDatos(biblioteca);
-            Console.WriteLine("\nDatos guardados exitosamente (simulación).");
-            Consola.Pausa();
-        }
+            Consola.Titulo("5.1) Estado de la base de datos SQLite");
+            Console.WriteLine($"Archivo: {database.DbPath}\n");
 
-        // Simulado: los datos ya viven en las colecciones en memoria.
-        private static void LoadData(ContextoBiblioteca biblioteca)
-        {
-            Consola.Titulo("5.2) Cargar datos (simulado)");
-            Console.WriteLine("Cargando datos... (no se lee ningún archivo)\n");
-            MostrarDatos(biblioteca);
-            Console.WriteLine("\nDatos cargados exitosamente (simulación).");
-            Consola.Pausa();
-        }
-
-        private static void RestoreDefaults(ContextoBiblioteca biblioteca)
-        {
-            Consola.Titulo("5.3) Restaurar datos predefinidos");
-            if (Consola.Confirmar("Se perderán los cambios hechos. ¿Continuar?"))
-            {
-                biblioteca.CargarDatosPredefinidos();
-                Console.WriteLine("\nDatos predefinidos restaurados.");
-            }
-            else
-            {
-                Console.WriteLine("\nOperación cancelada.");
-            }
-            Consola.Pausa();
-        }
-
-        private static void MostrarDatos(ContextoBiblioteca biblioteca)
-        {
-            Console.WriteLine($"--- LIBROS ({biblioteca.Libros.ObtenerTotalLibros()}) ---");
-            foreach (var l in biblioteca.Libros.ObtenerTodos())
+            Console.WriteLine($"--- LIBROS ({libroService.ObtenerTotalLibros()}) ---");
+            foreach (var l in libroService.ObtenerTodos())
                 Console.WriteLine($"  {l.DetalleCompleto()}");
 
-            Console.WriteLine($"\n--- USUARIOS ({biblioteca.Usuarios.ObtenerTotalUsuarios()}) ---");
-            foreach (var u in biblioteca.Usuarios.ObtenerTodos())
+            Console.WriteLine($"\n--- USUARIOS ({usuarioService.ObtenerTotalUsuarios()}) ---");
+            foreach (var u in usuarioService.ObtenerTodos())
                 Console.WriteLine($"  {u.DetalleCompleto()}");
 
-            Console.WriteLine($"\n--- PRÉSTAMOS ({biblioteca.Prestamos.ObtenerTotalPrestamos()}) ---");
-            foreach (var p in biblioteca.Prestamos.ObtenerTodos())
+            Console.WriteLine($"\n--- PRÉSTAMOS ({prestamoService.ObtenerTotalPrestamos()}) ---");
+            foreach (var p in prestamoService.ObtenerTodos())
                 Console.WriteLine($"  {p.ResumenCorto()}");
+
+            Consola.Pausa();
         }
     }
 }
