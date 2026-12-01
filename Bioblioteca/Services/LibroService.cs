@@ -2,94 +2,70 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BibliotecaElCarlitos.models;
+using BibliotecaElCarlitos.Repositories;
 
 namespace BibliotecaElCarlitos.Services
 {
     public class LibroService
     {
-        // Colección dinámica requerida
-        private List<Libro> libros = new List<Libro>();
+        private readonly ILibroRepository _repositorio;
 
-        // 1. Agregar libro
-        public void AgregarLibro(Libro libro)
+        public LibroService(ILibroRepository repositorio)
         {
-            libros.Add(libro);
+            _repositorio = repositorio;
         }
 
-        // 2. Obtener todos los libros
-        public List<Libro> ObtenerTodos()
-        {
-            return libros;
-        }
+        public void AgregarLibro(Libro libro) => _repositorio.Crear(libro);
 
-        // 3. Buscar libro por ISBN, Título o Autor
+        public List<Libro> ObtenerTodos() => _repositorio.ObtenerTodos().ToList();
+
         public List<Libro> BuscarLibros(string criterio)
         {
-            return libros.Where(l =>
-                l.Isbn.Equals(criterio, StringComparison.OrdinalIgnoreCase) ||
-                l.TituloLibro.Contains(criterio, StringComparison.OrdinalIgnoreCase) ||
-                l.Autor.Contains(criterio, StringComparison.OrdinalIgnoreCase)
-            ).ToList();
+            return _repositorio.ObtenerTodos()
+                .Where(l =>
+                    l.Isbn.Equals(criterio, StringComparison.OrdinalIgnoreCase) ||
+                    l.TituloLibro.Contains(criterio, StringComparison.OrdinalIgnoreCase) ||
+                    l.Autor.Contains(criterio, StringComparison.OrdinalIgnoreCase))
+                .ToList();
         }
 
-        public Libro? BuscarPorIsbn(string isbn)
-        {
-            return libros.FirstOrDefault(l => l.Isbn.Equals(isbn, StringComparison.OrdinalIgnoreCase));
-        }
+        public Libro? BuscarPorIsbn(string isbn) => _repositorio.ObtenerPorIsbn(isbn);
 
-        // 4. Ordenar libros por Título o Año
-        public List<Libro> OrdenarPorTitulo()
-        {
-            return libros.OrderBy(l => l.TituloLibro).ToList();
-        }
+        public List<Libro> OrdenarPorTitulo() =>
+            _repositorio.ObtenerTodos().OrderBy(l => l.TituloLibro).ToList();
 
-        public List<Libro> OrdenarPorAnio()
-        {
-            return libros.OrderBy(l => l.AnioPublicacion).ToList();
-        }
+        public List<Libro> OrdenarPorAnio() =>
+            _repositorio.ObtenerTodos().OrderBy(l => l.AnioPublicacion).ToList();
 
-        // 5. KPIs y Estadísticas obligatorias
-        public int ObtenerTotalLibros()
-        {
-            return libros.Count;
-        }
+        public int ObtenerTotalLibros() => _repositorio.ContarTotal();
 
-        public int ObtenerLibrosDisponibles()
-        {
-            return libros.Count(l => l.EstaDisponible);
-        }
+        public int ObtenerLibrosDisponibles() => _repositorio.ContarDisponibles();
 
-        public int ObtenerLibrosPrestados()
-        {
-            return libros.Count(l => !l.EstaDisponible);
-        }
+        public int ObtenerLibrosPrestados() =>
+            _repositorio.ObtenerTodos().Count(l => !l.EstaDisponible);
 
-        // 6. Actualizar
         public bool ActualizarLibro(string isbn, string titulo, string autor, string categoria, ushort anio)
         {
-            var libro = BuscarPorIsbn(isbn);
+            var libro = _repositorio.ObtenerPorIsbn(isbn);
             if (libro == null) return false;
             libro.TituloLibro = titulo;
             libro.Autor = autor;
             libro.Categoria = categoria;
             libro.AnioPublicacion = anio;
-            return true;
+            return _repositorio.Actualizar(libro);
         }
 
-        // 7. Eliminar
-        public bool EliminarLibroPorIsbn(string isbn)
-        {
-            var libro = BuscarPorIsbn(isbn);
-            if (libro == null) return false;
-            return libros.Remove(libro);
-        }
+        public bool EliminarLibroPorIsbn(string isbn) => _repositorio.EliminarPorIsbn(isbn);
 
-        // 8. Reemplazar toda la colección (datos predefinidos / cargar desde disco)
         public void ReemplazarTodos(IEnumerable<Libro> nuevos)
         {
-            var copia = nuevos.ToList();
-            libros.Clear();
-            libros.AddRange(copia);
+            foreach (var libro in nuevos)
+            {
+                if (_repositorio.ObtenerPorIsbn(libro.Isbn) == null)
+                {
+                    _repositorio.Crear(libro);
+                }
+            }
         }
     }
 }

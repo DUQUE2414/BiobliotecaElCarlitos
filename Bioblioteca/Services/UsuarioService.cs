@@ -2,86 +2,67 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BibliotecaElCarlitos.models;
+using BibliotecaElCarlitos.Repositories;
 
 namespace BibliotecaElCarlitos.Services
 {
     public class UsuarioService
     {
-        private List<Usuario> usuarios = new List<Usuario>();
+        private readonly IUsuarioRepository _repositorio;
 
-        // 1. Agregar usuario
-        public void AgregarUsuario(Usuario usuario)
+        public UsuarioService(IUsuarioRepository repositorio)
         {
-            usuarios.Add(usuario);
+            _repositorio = repositorio;
         }
 
-        // 2. Obtener todos los usuarios
-        public List<Usuario> ObtenerTodos()
-        {
-            return usuarios;
-        }
+        public void AgregarUsuario(Usuario usuario) => _repositorio.Crear(usuario);
 
-        // 3. Buscar usuario por documento o nombre
+        public List<Usuario> ObtenerTodos() => _repositorio.ObtenerTodos().ToList();
+
+        public Usuario? BuscarPorDocumento(string documento) =>
+            _repositorio.ObtenerPorDocumento(documento);
+
         public List<Usuario> BuscarUsuarios(string criterio)
         {
-            return usuarios.Where(u =>
-                u.Documento.Equals(criterio, StringComparison.OrdinalIgnoreCase) ||
-                u.Nombre.Contains(criterio, StringComparison.OrdinalIgnoreCase)
-            ).ToList();
+            return _repositorio.ObtenerTodos()
+                .Where(u =>
+                    u.Documento.Contains(criterio, StringComparison.OrdinalIgnoreCase) ||
+                    u.Nombre.Contains(criterio, StringComparison.OrdinalIgnoreCase))
+                .ToList();
         }
 
-        public Usuario? BuscarPorDocumento(string documento)
-        {
-            return usuarios.FirstOrDefault(u => u.Documento.Equals(documento, StringComparison.OrdinalIgnoreCase));
-        }
+        public List<Usuario> OrdenarPorNombre() =>
+            _repositorio.ObtenerTodos().OrderBy(u => u.Nombre).ToList();
 
-        // 4. Ordenar usuarios por nombre
-        public List<Usuario> OrdenarPorNombre()
-        {
-            return usuarios.OrderBy(u => u.Nombre).ToList();
-        }
+        public int ObtenerTotalUsuarios() => _repositorio.ContarTotal();
 
-        // 5. KPIs de Usuarios
-        public int ObtenerTotalUsuarios()
-        {
-            return usuarios.Count;
-        }
+        public int ObtenerUsuariosActivos() => _repositorio.ContarActivos();
 
-        public int ObtenerUsuariosActivos()
-        {
-            return usuarios.Count(u => u.EstaActivo);
-        }
+        public int ObtenerUsuariosInactivos() =>
+            _repositorio.ObtenerTodos().Count(u => !u.EstaActivo);
 
-        public int ObtenerUsuariosInactivos()
-        {
-            return usuarios.Count(u => !u.EstaActivo);
-        }
-
-        // 6. Actualizar
         public bool ActualizarUsuario(string documento, string nombre, string contacto, bool estaActivo)
         {
-            var usuario = BuscarPorDocumento(documento);
+            var usuario = _repositorio.ObtenerPorDocumento(documento);
             if (usuario == null) return false;
             usuario.Nombre = nombre;
             usuario.Contacto = contacto;
             usuario.EstaActivo = estaActivo;
-            return true;
+            return _repositorio.Actualizar(usuario);
         }
 
-        // 7. Eliminar
-        public bool EliminarUsuarioPorDocumento(string documento)
-        {
-            var usuario = BuscarPorDocumento(documento);
-            if (usuario == null) return false;
-            return usuarios.Remove(usuario);
-        }
+        public bool EliminarPorDocumento(string documento) =>
+            _repositorio.EliminarPorDocumento(documento);
 
-        // 8. Reemplazar toda la colección
         public void ReemplazarTodos(IEnumerable<Usuario> nuevos)
         {
-            var copia = nuevos.ToList();
-            usuarios.Clear();
-            usuarios.AddRange(copia);
+            foreach (var usuario in nuevos)
+            {
+                if (_repositorio.ObtenerPorDocumento(usuario.Documento) == null)
+                {
+                    _repositorio.Crear(usuario);
+                }
+            }
         }
     }
 }
