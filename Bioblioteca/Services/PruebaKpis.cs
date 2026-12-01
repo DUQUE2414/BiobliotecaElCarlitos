@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using BibliotecaElCarlitos.Data;
 using BibliotecaElCarlitos.models;
+using BibliotecaElCarlitos.Repositories;
 
 namespace BibliotecaElCarlitos.Services
 {
     public static class PruebaKpis
     {
-        // Usa servicios propios (independientes de los datos reales del menú),
-        // así la prueba de eliminación no afecta la colección principal.
         public static void EjecutarSimulacionKpis()
         {
             Console.Clear();
@@ -15,29 +16,42 @@ namespace BibliotecaElCarlitos.Services
             Console.WriteLine("    DEMOSTRACIÓN DE KPIS Y SERVICIOS    ");
             Console.WriteLine("========================================\n");
 
-            LibroService libroService = new LibroService();
-            UsuarioService usuarioService = new UsuarioService();
-            PrestamoService prestamoService = new PrestamoService();
+            string tempDbPath = Path.Combine(Path.GetTempPath(), $"kpi_sim_{Guid.NewGuid():N}.db");
+            var database = new Database();
+            database.Initialize();
 
-            Libro libro1 = new Libro("Cien Años de Soledad", "Gabriel García Márquez", "Novela", 1967);
-            Libro libro2 = new Libro("Don Quijote de la Mancha", "Miguel de Cervantes", "Clásico", 1605);
+            ILibroRepository libroRepo = new LibroRepository(database);
+            IUsuarioRepository usuarioRepo = new UsuarioRepository(database);
+            IPrestamoRepository prestamoRepo = new PrestamoRepository(database);
+
+            var libroService = new LibroService(libroRepo);
+            var usuarioService = new UsuarioService(usuarioRepo);
+            var prestamoService = new PrestamoService(prestamoRepo);
+
+            string sufijo = Guid.NewGuid().ToString("N")[..6];
+            Libro libro1 = new Libro($"Cien Años de Soledad [{sufijo}]", "Gabriel García Márquez", "Novela", 1967);
+            Libro libro2 = new Libro($"Don Quijote de la Mancha [{sufijo}]", "Miguel de Cervantes", "Clásico", 1605);
             libroService.AgregarLibro(libro1);
             libroService.AgregarLibro(libro2);
 
-            Usuario usuario1 = new Usuario("100123", "Carlos Pérez", "3001234567");
-            Usuario usuario2 = new Usuario("100456", "Ana Gómez", "3109876543");
+            Usuario usuario1 = new Usuario($"U-{sufijo}-1", "Carlos Pérez", "3001234567");
+            Usuario usuario2 = new Usuario($"U-{sufijo}-2", "Ana Gómez", "3109876543");
             usuarioService.AgregarUsuario(usuario1);
             usuarioService.AgregarUsuario(usuario2);
 
-            Prestamo prestamo1 = new Prestamo("P-001", libro1.Isbn, usuario1.Documento, usuario1.Nombre, DateTime.Now.AddDays(-15));
-            prestamoService.AgregarPrestamo(prestamo1);
+            string codigoPrestamo = $"P-{sufijo[..4].ToUpper()}";
+            prestamoService.RegistrarPrestamoTransaccional(
+                database,
+                codigoPrestamo,
+                libro1.Isbn,
+                usuario1.Documento,
+                DateTime.Now.AddDays(-15));
 
             Console.WriteLine("--- KPI'S DE LIBROS ---");
             Console.WriteLine($"- Total de libros registrados : {libroService.ObtenerTotalLibros()}");
             Console.WriteLine($"- Libros disponibles          : {libroService.ObtenerLibrosDisponibles()}");
             Console.WriteLine($"- Libros prestados            : {libroService.ObtenerLibrosPrestados()}\n");
 
-            // Prueba de eliminación en List<Libro>
             Console.WriteLine("--- PRUEBA DE ELIMINACIÓN DE LIBRO ---");
             Console.WriteLine($"- Total antes de eliminar     : {libroService.ObtenerTotalLibros()}");
             bool eliminado = libroService.EliminarLibroPorIsbn(libro2.Isbn);
@@ -56,8 +70,8 @@ namespace BibliotecaElCarlitos.Services
             Console.WriteLine($"- Promedio días de préstamo   : {prestamoService.ObtenerPromedioDiasPrestamo():0.0} días\n");
 
             Console.WriteLine("--- BÚSQUEDAS Y ORDENACIONES ---");
-            var encontrados = libroService.BuscarLibros("Cien");
-            Console.WriteLine($"- Libros que coinciden con 'Cien': {encontrados.Count}");
+            var encontrados = libroService.BuscarLibros(sufijo);
+            Console.WriteLine($"- Libros que coinciden con '{sufijo}': {encontrados.Count}");
 
             var ordenadosPorAnio = libroService.OrdenarPorAnio();
             Console.WriteLine("- Libros ordenados por año:");
@@ -68,6 +82,11 @@ namespace BibliotecaElCarlitos.Services
             Console.WriteLine();
 
             MostrarComparacionArrayVsList();
+
+            if (File.Exists(tempDbPath))
+            {
+                File.Delete(tempDbPath);
+            }
 
             Console.WriteLine("\nPresiona cualquier tecla para volver al menú principal...");
             Console.ReadKey(true);
